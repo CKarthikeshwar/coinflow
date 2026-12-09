@@ -59,7 +59,15 @@ export type SettingKey =
   | 'defaultCategoryId'
   | 'defaultIncomeCategoryId' // CR-28
   | 'installFirstOpenAt'
-  | 'cardBillRemindersEnabled'; // CR-34 (§46.7) — default true
+  | 'cardBillRemindersEnabled' // CR-34 (§46.7) — default true
+  // CR-44 (§47.2) — app updates
+  | 'update.autoCheck' // default true
+  | 'update.lastCheckedAt'
+  | 'update.latest'
+  | 'update.skippedVersion'
+  | 'update.snoozedVersion'
+  | 'update.snoozeUntil'
+  | 'update.installedVersionSeen';
 
 export function getSetting<T>(key: SettingKey | string, fallback: T): T {
   const row = db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).get();

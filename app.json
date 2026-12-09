@@ -2,7 +2,7 @@
   "expo": {
     "name": "coinflow",
     "slug": "coinflow",
-    "version": "2.2.0",
+    "version": "2.3.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "coinflow",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.ckworkforce.coinflow",
-      "versionCode": 5,
+      "versionCode": 7,
       "userInterfaceStyle": "dark",
       "allowBackup": false,
       "adaptiveIcon": {

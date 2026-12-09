@@ -69,6 +69,7 @@ import { Easing } from 'react-native-reanimated';
 import { Colors, Radius } from '@/constants/theme';
 import { useAccountDraft, useAccountRuleDraft, useAddSheetDraft, useCategoryDraft, useSheetRegistry } from '@/stores';
 import { useSplitDraft } from '@/stores/split-draft';
+import { useUpdateFlow } from '@/stores/update-flow';
 
 import { AccountSheet } from '@/features/accounts/account-sheet';
 import { MoveUnassignedSheet } from '@/features/accounts/move-unassigned-sheet';
@@ -81,6 +82,7 @@ import { MergeSheet } from '@/features/splits/merge-sheet';
 import { SplitSheet } from '@/features/splits/split-sheet';
 import { FilterSheet } from '@/features/transactions/filter-sheet';
 import { TransactionSheetBody } from '@/features/transactions/transaction-sheet';
+import { UpdateSheet } from '@/features/updates/update-sheet';
 
 // SPEC-UI-UX.md §3.5 — sheet slide-up/dismiss is the `slow` (320ms) token; @gorhom's Android
 // default (250ms `Easing.out(exp)`) decelerates hard right at the end of the motion, which reads
@@ -108,6 +110,9 @@ export function SheetHost() {
   const categoryDirty = useCategoryDraft((s) => s.dirty);
   const accountRuleDirty = useAccountRuleDraft((s) => s.dirty);
   const accountDirty = useAccountDraft((s) => s.dirty);
+  // CR-44: while an update downloads or Android's confirm screen is up, a swipe / scrim tap must not close the sheet
+  // (Cancel does, and also stops the download).
+  const updateBusy = useUpdateFlow((s) => s.phase === 'downloading' || s.phase === 'installing');
   const isAccountSheet = current === 'createAccount' || current === 'editAccount';
   const isCategoryEditor = current === 'createCategory' || current === 'editCategory';
   // `filter` shares neither draft store — falling through to `addSheetDirty` here used to mean
@@ -119,11 +124,13 @@ export function SheetHost() {
     ? categoryDirty
     : isAccountSheet
       ? accountDirty
-      : current === 'filter' || current === 'merge' || current === 'moveUnassigned'
-        ? false
-        : current === 'editAccountRule'
-          ? accountRuleDirty
-          : addSheetDirty;
+      : current === 'appUpdate'
+        ? updateBusy
+        : current === 'filter' || current === 'merge' || current === 'moveUnassigned'
+          ? false
+          : current === 'editAccountRule'
+            ? accountRuleDirty
+            : addSheetDirty;
   const hasPresented = useRef(false);
   const dismissing = useRef(false);
 
@@ -248,6 +255,7 @@ export function SheetHost() {
       {current === 'analyticsAccounts' ? <AnalyticsAccountsSheet /> : null}
       {current === 'analyticsCategories' ? <AnalyticsCategoriesSheet /> : null}
       {current === 'moveUnassigned' ? <MoveUnassignedSheet /> : null}
+      {current === 'appUpdate' ? <UpdateSheet /> : null}
     </BottomSheetModal>
   );
 }

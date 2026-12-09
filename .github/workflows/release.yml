@@ -26,6 +26,12 @@
 # whole Gradle build (found the hard way on this workflow's first real run). Crash reporting
 # itself is unaffected by this — it's opt-in at runtime (Settings › Data) regardless; this only
 # skips CI from also trying to upload symbolication data for crashes on this specific build.
+# CR-44 / SPEC-implementation.md §47.7 — what the in-app "App updates" feature relies on, enforced here:
+#   - the tag must equal `app.json`'s version, and the built APK must report that same versionName and a versionCode
+#     greater than the previous release's — otherwise the app would offer the same update forever (this happened once);
+#   - the APK must be signed with the one release key (its SHA-256 fingerprint is checked) — a different key would make
+#     every later update fail on every phone;
+#   - a `coinflow.apk.sha256` file is published next to `coinflow.apk`; the app checks the download against it.
 name: Release Android APK
 
 on:
@@ -57,6 +63,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Guard 1 (CR-44): the tag and the app's own version must agree, before anything is built.
+      - name: Check the tag matches the app version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          APP="$(node -p "require('./app.json').expo.version")"
+          if [ "$TAG" != "$APP" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app.json version $APP — bump app.json (and android.versionCode) first."
+            exit 1
+          fi
+
       - name: Install dependencies
         run: npm ci
 
@@ -80,8 +96,45 @@ jobs:
       - name: Rename the build output
         run: cp android/app/build/outputs/apk/release/app-release.apk coinflow.apk
 
+      # Guard 2 (CR-44): what the finished APK reports about itself.
+      - name: Check the APK's version, version code and signing key
+        env:
+          # SHA-256 of the release certificate (also recorded in docs/sentry-and-ci.md). Changing the key breaks updates.
+          EXPECTED_CERT_SHA256: 2719b07b693dd48a7897aa3def4129de6b066d281e8f3d20ed20f4e5c6add7a9
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          BADGING="$("$BT/aapt2" dump badging coinflow.apk)"
+          NAME="$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)"
+          CODE="$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+          echo "APK reports versionName=$NAME versionCode=$CODE"
+          if [ "$NAME" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "::error::The APK reports version $NAME but the tag is $GITHUB_REF_NAME."
+            exit 1
+          fi
+          CERT="$("$BT/apksigner" verify --print-certs coinflow.apk | sed -n 's/.*certificate SHA-256 digest: *//p' | head -1)"
+          if [ "$CERT" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::The APK is signed with an unexpected key ($CERT). Updates would fail on every phone."
+            exit 1
+          fi
+          # versionCode must go up: compare with the previous release, when there is one.
+          if gh release download --pattern coinflow.apk --dir prev --repo "$GITHUB_REPOSITORY" 2>/dev/null; then
+            PREV="$("$BT/aapt2" dump badging prev/coinflow.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+            echo "Previous release versionCode=$PREV"
+            if [ -n "$PREV" ] && [ "$CODE" -le "$PREV" ]; then
+              echo "::error::versionCode $CODE is not greater than the previous release's $PREV — bump android.versionCode in app.json."
+              exit 1
+            fi
+          fi
+
+      # The app compares the downloaded file with this (SPEC-implementation.md §47.1 D56).
+      - name: Write the checksum file
+        run: sha256sum coinflow.apk > coinflow.apk.sha256
+
       - name: Publish the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: coinflow.apk
+          files: |
+            coinflow.apk
+            coinflow.apk.sha256
           generate_release_notes: true

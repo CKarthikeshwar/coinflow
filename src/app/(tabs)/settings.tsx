@@ -22,14 +22,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing } from '@/constants/theme';
 import { resolveDefaultCategory, useCategories } from '@/db/repositories/categories';
 import { useSetting } from '@/db/repositories/settings';
+import { useUpdateState } from '@/features/updates/use-update-state';
 import { usePermissionStatus } from '@/hooks/use-permission-status';
 
 import { Icon, type IconName } from '@/ui/icon';
 import { ThemedText } from '@/ui/themed-text';
 
-type SettingsRow = { label: string; icon: IconName; href: string; subtitle?: string; warn?: boolean };
+type SettingsRow = { label: string; icon: IconName; href: string; subtitle?: string; warn?: boolean; dot?: boolean };
 
-function Row({ label, icon, href, subtitle, warn }: SettingsRow) {
+function Row({ label, icon, href, subtitle, warn, dot }: SettingsRow) {
   // `href` is a plain `string` prop (not a literal per row) so this one component can serve all
   // six rows — every value passed in is one of this file's own hardcoded, already-real routes,
   // just not statically inferable as expo-router's generated `Href` union from here.
@@ -44,6 +45,7 @@ function Row({ label, icon, href, subtitle, warn }: SettingsRow) {
       {subtitle ? (
         <View style={styles.subtitleGroup}>
           {warn ? <Icon name="triangle-alert" size={14} color="text3" /> : null}
+          {dot ? <View accessibilityLabel="New version available" style={styles.dot} /> : null}
           <ThemedText type="caption" themeColor="text3">
             {subtitle}
           </ThemedText>
@@ -63,6 +65,7 @@ export default function SettingsScreen() {
   const defaultIncomeId = useSetting<string | null>('defaultIncomeCategoryId'); // CR-28
   const defaultIncomeName = resolveDefaultCategory(defaultIncomeId.value, categoryList ?? [], 'income')?.name;
   const version = Constants.expoConfig?.version ?? '—';
+  const updates = useUpdateState(); // CR-44 — the App updates row's dot
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -94,6 +97,13 @@ export default function SettingsScreen() {
           <Row label="Splits & people" icon="users" href="/splits-people" />
           <Row label="Widgets" icon="layout-grid" href="/widgets" />
           <Row label="Data" icon="download" href="/data" />
+          <Row
+            label="App updates"
+            icon="arrow-down-to-line"
+            href="/app-updates"
+            subtitle={updates.updateWaiting ? 'New version available' : undefined} // the footer already shows the version
+            dot={updates.updateWaiting}
+          />
           <Row label="About" icon="help-circle" href="/about" />
         </View>
         <ThemedText type="caption" themeColor="text3" style={styles.version}>
@@ -128,6 +138,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: { flex: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.dark.primary },
   subtitleGroup: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   version: { textAlign: 'center', paddingVertical: Spacing.four },
 });

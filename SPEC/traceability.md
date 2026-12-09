@@ -2425,3 +2425,32 @@ Adds D51. Found on the Samsung: the CR-41 total (−₹7,776.60) left out transa
 
 **Not yet checked on a device.** To check: My accounts shows a **No account** row with the sum of the old transactions; Home's total equals the old "Recorded net" figure
 (≈ ₹1,847) before the move; after **Move** to Canara the row disappears, Canara's balance equals that total and the total does not change.
+
+### App updates — PLAN + DESIGN DRAFT (2026-11-02) — CR-44 / UI-UX CR-30
+
+| ID | Requirement | Spec | Phase | Status |
+|---|---|---|---|---|
+| UI-110 | Update prompt: Update now / Remind me later / Skip this version (no release notes) | UI-UX §6.26, impl §47.3 | 1 | Built 2026-11-02 (phases 1+2) — **not yet checked on a device** |
+| UI-111 | Download progress, allow-installs step, ready-to-install, errors, "just updated" snackbar | §6.26, impl §47.4–§47.6 | 2 | Built 2026-11-02 — not yet checked on a device |
+| UI-112 | Settings › App updates (up to date / available / skipped / couldn't check) + Settings row dot | §6.26 | 1 | Built 2026-11-02 — not yet checked on a device |
+| UI-113 | *Check automatically* switch (default on) | §6.26, impl §47.1 D54/D57 | 1 | Built 2026-11-02 |
+| IMP-111 | Pure rules `app-update.ts` (versions, prompt decision, checksum parsing) | impl §47.3 | 1 | Built, 28 tests |
+| IMP-112 | `check.ts` against GitHub latest release, validation, privacy assertion | §47.4 | 1 | Built, tested |
+| IMP-113 | `download.ts` + native `sha256FileAsync` / `installApkAsync` / permission helpers (no `FileProvider` needed — the installer session streams the file) | §47.4–§47.5 | 2 | Built; **Kotlin not yet compiled / run on a device** |
+| IMP-114 | Prompt trigger (24 h, waits for typing sheets) and just-updated detection | §47.4, §47.6 | 1–2 | Built, tested |
+| IMP-115 | Release workflow guards (tag == app.json, APK versionName/versionCode, signing fingerprint) + `coinflow.apk.sha256` asset | §47.7 #2/#5 | 2 | **Built (T3 done)** — first exercised by the next tag push |
+| IMP-116 | Privacy amendment D21 / P-9 | §47.1 D57 | — | **Done in this CR** (text only) |
+| UI-114 | Analytics: tap or drag the Day by day graph to read a day (`chart-pick.tsx`) | §6.10, UI-UX CR-31, impl CR-47 | v2.3.1 | Built 2026-11-09 — not yet checked on a device |
+| IMP-118 | Parser ignores card-inactivity reminders ("not been used", "use your card at") | impl CR-45 | v2.3.1 | Built, corpus case `card-not-used-reminder` |
+| IMP-119 | SMS sweep stamps messages with `date_sent` so both ingest paths make the same dedupe key | impl CR-46 | v2.3.1 | Built; Kotlin compiled by the next Gradle build, not yet run on a device |
+
+**Decided 2026-11-02:** no system notifications · automatic check on by default · remind-later 24 h · browser fallback always available.
+
+**Follow-up tasks (logged — to do once the feature is live):**
+
+| # | Task | Owner | When | Status |
+|---|---|---|---|---|
+| T1 | **Update the website:** add a page explaining how to **allow "Install unknown apps"** for CoinFlow (Samsung, Motorola, Pixel steps with screenshots), what the update prompt looks like (Update now / Remind me later / Skip), and the one-tap Android confirm. Link it from the app's allow-installs step. | Owner | After the first release that contains this feature | **Open** |
+| T2 | README + `docs/sentry-and-ci.md`: privacy line ("the app contacts GitHub once a day to check for updates; switch in Settings"), the new release checklist (tag == app version, checksum asset) | Claude | With phase 2 | **Done 2026-11-02** |
+| T3 | `release.yml`: fail when tag ≠ `app.json` version or the built APK's `versionName` ≠ tag; publish `coinflow.apk.sha256` next to `coinflow.apk` | Claude | Before the first update-enabled release | **Done 2026-11-02** |
+| T4 | Back up the signing keystore outside the repo and record the fingerprint (`2719b07b…d7a9`) in `docs/` | Owner | Before release | Open |

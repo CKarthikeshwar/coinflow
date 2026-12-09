@@ -1,7 +1,11 @@
 package expo.modules.coinflowsms
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.provider.Telephony
 import android.util.Log
 import expo.modules.interfaces.permissions.Permissions
@@ -93,11 +97,41 @@ class CoinflowSmsModule : Module() {
       WidgetStore.publish(ctx, json)
     }
 
+    // --- App updates (SPEC-implementation.md §47.5, CR-44) ---------------------------------------------------------
+    // Whether Android's per-app "Install unknown apps" switch is on (always true below API 26, where there is none).
+    Function("canInstallPackages") {
+      val ctx = appContext.reactContext ?: return@Function false
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) true else ctx.packageManager.canRequestPackageInstalls()
+    }
+
+    // Opens that switch's page for this app. Returns false if it could not be opened.
+    Function("openInstallPermissionSettings") {
+      val ctx = appContext.reactContext ?: return@Function false
+      try {
+        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
+        true
+      } catch (e: Exception) {
+        Log.w("CoinflowSms", "install settings not opened: ${e.javaClass.simpleName}")
+        false
+      }
+    }
+
+    // Streaming SHA-256 of the downloaded APK (null if unreadable). Runs off the main thread.
+    AsyncFunction("sha256FileAsync") { path: String -> ApkInstaller.sha256(path) }
+
+    // Hands the APK to Android's PackageInstaller; resolves "installed" | "cancelled" | "signature" | "storage" | "failed".
+    AsyncFunction("installApkAsync") { path: String, promise: Promise ->
+      val ctx = appContext.reactContext
+      if (ctx == null) promise.resolve("failed") else ApkInstaller.install(ctx, path) { result -> promise.resolve(result) }
+    }
+
     AsyncFunction("getRecentInboxMessagesAsync") { sinceEpochMs: Double, promise: Promise ->
       val results = mutableListOf<Map<String, Any>>()
       try {
         val resolver = appContext.reactContext?.contentResolver
-        val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.BODY)
+        val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.DATE_SENT, Telephony.Sms.BODY)
         val selection = "${Telephony.Sms.DATE} >= ?"
         val selectionArgs = arrayOf(sinceEpochMs.toLong().toString())
         val sortOrder = "${Telephony.Sms.DATE} ASC"
@@ -111,14 +145,20 @@ class CoinflowSmsModule : Module() {
         )?.use { cursor ->
           val addressIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
           val dateIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
+          val sentIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE_SENT)
           val bodyIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)
           while (cursor.moveToNext()) {
             val sender = cursor.getString(addressIdx) ?: continue
+            // The live receiver stamps a message with the sender's timestamp (`SmsMessage.timestampMillis`, which Android
+            // stores as DATE_SENT). Using DATE here (when the phone wrote it, sometimes minutes later) gave the same SMS a
+            // different minute — and so a different dedupe key — on the two paths, and it was recorded twice.
+            val sent = cursor.getLong(sentIdx)
+            val stamp = if (sent > 0) sent else cursor.getLong(dateIdx)
             results.add(
               mapOf(
                 "sender" to sender,
                 "body" to (cursor.getString(bodyIdx) ?: ""),
-                "timestampMs" to cursor.getLong(dateIdx).toDouble()
+                "timestampMs" to stamp.toDouble()
               )
             )
           }

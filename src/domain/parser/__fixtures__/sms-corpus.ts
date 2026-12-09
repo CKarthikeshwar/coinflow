@@ -494,6 +494,14 @@ export const smsCorpus: SmsFixture[] = [
     expected: ignored('promo'),
   },
   {
+    // v2.3.1 — "Debit Card" read as a debit direction; the card-inactivity reminder was saved as a transaction.
+    id: 'card-not-used-reminder',
+    sender: 'AX-CANBNK-S',
+    body: 'Dear customer, your Debit Card ending 5342 has not been used for the last 5 months. Use your card at an ATM/PoS/E-commerce - Canara Bank',
+    receivedAt: T,
+    expected: ignored('promo'),
+  },
+  {
     id: 'card-statement-due',
     sender: 'AD-HDFCBK-S',
     body: 'Your HDFC Bank Credit Card XX4321 statement is ready. Total due Rs.14,200.00, minimum due Rs.710.00, due date 05-Nov-26.',

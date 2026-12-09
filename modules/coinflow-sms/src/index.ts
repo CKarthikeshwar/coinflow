@@ -17,9 +17,15 @@ import { requireOptionalNativeModule } from 'expo';
 import { UnavailabilityError } from 'expo-modules-core';
 import { Platform } from 'react-native';
 
-import type { CoinflowSmsNativeModule, InboxMessage, PermissionResponse, SendSmsResult } from './CoinflowSms.types';
+import type {
+  CoinflowSmsNativeModule,
+  InboxMessage,
+  InstallResult,
+  PermissionResponse,
+  SendSmsResult,
+} from './CoinflowSms.types';
 
-export type { InboxMessage, PermissionResponse, SendSmsResult } from './CoinflowSms.types';
+export type { InboxMessage, InstallResult, PermissionResponse, SendSmsResult } from './CoinflowSms.types';
 
 const NAME = 'CoinflowSms';
 
@@ -81,4 +87,28 @@ export async function sendSmsAsync(phone: string, text: string): Promise<SendSms
 /** Hands the widget snapshot JSON to the native widget providers (§44.3); false when unavailable. */
 export function publishWidgetSnapshot(json: string): boolean {
   return native?.publishWidgetSnapshot(json) ?? false;
+}
+
+// --- App updates (CR-44, §47.5) -------------------------------------------------------------------------------
+
+/** Whether Android lets CoinFlow install apps right now; `false` off-Android / without the module. */
+export function canInstallPackages(): boolean {
+  return native?.canInstallPackages() ?? false;
+}
+
+/** Opens Android's "Install unknown apps" page for CoinFlow; `false` when unavailable. */
+export function openInstallPermissionSettings(): boolean {
+  return native?.openInstallPermissionSettings() ?? false;
+}
+
+/** Streaming SHA-256 of a local file (lower-case hex); `null` when unreadable or unavailable. */
+export async function sha256FileAsync(path: string): Promise<string | null> {
+  if (!native) return null;
+  return native.sha256FileAsync(path);
+}
+
+/** Hands an APK to Android's installer; resolves with the outcome (never rejects). */
+export async function installApkAsync(path: string): Promise<InstallResult> {
+  if (!native) return 'failed';
+  return native.installApkAsync(path);
 }

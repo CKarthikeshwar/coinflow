@@ -56,10 +56,12 @@ history of changes) — nothing here is aspirational or guessed.
   two common plain-text file formats for exporting data; the "OS share sheet" is the standard
   Android popup that lets you send a file to another app — email, Google Drive, WhatsApp, and
   so on), or wipe the app back to a fresh install.
-- **Privacy by design** — the app makes **no network requests at all** by default (a "network
-  request" is any time an app reaches out to the internet — CoinFlow simply doesn't, so your
-  data has nowhere to leak to). The only
-  exception is optional, opt-in crash reporting (software that automatically reports back to the
+- **Privacy by design** — the app makes **almost no network requests** (a "network
+  request" is any time an app reaches out to the internet — CoinFlow barely does, so your
+  data has nowhere to leak to). There are exactly two exceptions. One is a once-a-day check for a
+  newer version (one plain request to this project's GitHub releases page; it sends nothing about
+  you or your money, and **Settings › App updates** has a switch to turn it off). The other is
+  optional, opt-in crash reporting (software that automatically reports back to the
   developer when the app crashes, so bugs can be fixed — off unless you turn it on in Settings),
   and even then reports are scrubbed of anything that looks like money, an account, or a UPI id
   before they're sent. Raw SMS text is never stored anywhere, ever — only the fields parsed out
@@ -411,7 +413,7 @@ they're new to you.
 | **Money/date display formatting** | `src/domain/format/money.ts` and `src/domain/format/when.ts` |
 | **App-wide state that must survive across screens but isn't "real" data** | A new file in `src/stores/` — but check first whether it should actually be a database table instead |
 | **Authentication** | There isn't any. CoinFlow has no accounts, login, or backend — everything is local to the device |
-| **Any outgoing network/API call** | There aren't any in normal operation. The only network code in the whole app is the opt-in crash reporter (`src/services/crash/`) — this is enforced by an actual test, `src/__tests__/no-network.test.ts` |
+| **Any outgoing network/API call** | Only two places may make one: the opt-in crash reporter (`src/services/crash/`) and the update check (`src/services/updates/`, GitHub's release page for this repo only) — enforced by an actual test, `src/__tests__/no-network.test.ts` |
 | **Crash reporting behavior / privacy scrubbing** | `src/services/crash/index.ts` (Sentry setup + scrubbing) and `src/lib/log.ts` (the app's logger, which decides what's even allowed to reach Sentry) |
 | **The native SMS receiver itself** (rare — this is native Android code) | `modules/coinflow-sms/android/src/main/java/expo/modules/coinflowsms/` (Kotlin) — changing this requires a full native rebuild (`expo run:android`), not just a JS reload |
 
@@ -437,7 +439,8 @@ A few of the table's terms, unpacked:
   is the general term for logging in/proving who you are; a "backend" is a server somewhere on
   the internet that an app talks to; an "API call" is one specific request an app sends to such
   a server. CoinFlow has none of these — there's nothing to log into and no server anywhere it
-  talks to, which is also *why* it's able to make the strong "no network requests" privacy claim
+  talks to (apart from the two small, documented exceptions above: the update check and the opt-in
+  crash reporter), which is also *why* it's able to make the strong privacy claim
   in section 1. `src/__tests__/no-network.test.ts` is an automated test (part of `npm test`)
   that actively checks this stays true, rather than just relying on nobody accidentally adding
   a network call later.

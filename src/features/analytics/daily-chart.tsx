@@ -6,6 +6,9 @@
  *
  * The chart is plotted against `Math.min(amountMinor, yMax)` — a clipped day is drawn at the
  * axis ceiling, then its real value is written above the point as text, not silently truncated.
+ *
+ * CR-31 — tap (or drag along) the graph to pick a day: a marker shows it and the title line swaps the average for
+ * "Sun 11 Oct · ₹55,000" (a clipped day also says "above the graph"). Tap the picked day again to clear it.
  */
 
 import { format } from 'date-fns';
@@ -20,6 +23,8 @@ import { formatMoney } from '@/domain/format/money';
 
 import { Card } from '@/ui/card';
 import { ThemedText } from '@/ui/themed-text';
+
+import { PickLayer, usePick } from './chart-pick';
 
 const WIDTH = 320;
 const HEIGHT = 150; // CR-27 — the graph is the hero of the page, so it is taller than the V1 card's 110
@@ -37,7 +42,15 @@ export type DailyChartProps = {
   note?: string;
 };
 
-export function DailyChart({ series, yMax, mean, previousMean = null, previousLabel = 'Last month', note }: DailyChartProps) {
+export function DailyChart({
+  series,
+  yMax,
+  mean,
+  previousMean = null,
+  previousLabel = 'Last month',
+  note,
+}: DailyChartProps) {
+  const pick = usePick(`${series[0]?.dayStartMs ?? 0}:${series.length}`);
   if (series.length === 0) {
     return (
       <Card style={styles.card}>
@@ -69,6 +82,14 @@ export function DailyChart({ series, yMax, mean, previousMean = null, previousLa
   const lineD = lineGen(series);
   const meanY = clampedY(mean);
   const outliers = series.map((d, i) => ({ ...d, i })).filter((d) => d.amountMinor > yMax);
+  const picked = pick.index === null ? null : (series[pick.index] ?? null);
+  const point =
+    picked && pick.index !== null
+      ? {
+          x: xScale(pick.index),
+          y: clampedY(picked.amountMinor) + LABEL_GUTTER,
+        }
+      : null;
 
   return (
     <Card style={styles.card}>
@@ -76,44 +97,63 @@ export function DailyChart({ series, yMax, mean, previousMean = null, previousLa
         <ThemedText type="label" themeColor="text3">
           Day by day
         </ThemedText>
-        <ThemedText type="caption" themeColor="text3">
-          <ThemedText type="caption" themeColor="text">
-            {`avg ${formatMoney(mean, { sign: 'none' })}`}
+        {picked ? (
+          <ThemedText type="caption" themeColor="text3">
+            <ThemedText type="caption" themeColor="text">
+              {`${format(picked.dayStartMs, 'EEE d MMM')} · ${formatMoney(picked.amountMinor, { sign: 'none' })}`}
+            </ThemedText>
+            {picked.amountMinor > yMax ? ' above the graph' : ''}
           </ThemedText>
-          {previousMean == null ? '' : ` · ${previousLabel} ${formatMoney(previousMean, { sign: 'none' })}`}
-        </ThemedText>
+        ) : (
+          <ThemedText type="caption" themeColor="text3">
+            <ThemedText type="caption" themeColor="text">
+              {`avg ${formatMoney(mean, { sign: 'none' })}`}
+            </ThemedText>
+            {previousMean == null ? '' : ` · ${previousLabel} ${formatMoney(previousMean, { sign: 'none' })}`}
+          </ThemedText>
+        )}
       </View>
       <View style={styles.chartWrap}>
-        <Svg
+        <PickLayer
+          testID="daily-pick"
           width={WIDTH}
           height={HEIGHT + LABEL_GUTTER}
-          viewBox={`0 ${-LABEL_GUTTER} ${WIDTH} ${HEIGHT + LABEL_GUTTER}`}
+          count={series.length}
+          pick={pick}
+          point={point}
+          label="Daily spending graph. Touch a day to read what you spent."
         >
-          {areaD ? <Path d={areaD} fill={Colors.dark.surface3} /> : null}
-          {lineD ? <Path d={lineD} stroke={Colors.dark.text} strokeWidth={1.5} fill="none" /> : null}
-          <SvgLine
-            x1={0}
-            x2={WIDTH}
-            y1={meanY}
-            y2={meanY}
-            stroke={Colors.dark.text3}
-            strokeWidth={1}
-            strokeDasharray="4,4"
-          />
-          {outliers.map((o) => (
-            <SvgText
-              key={o.i}
-              testID={`outlier-label-${o.i}`}
-              x={xScale(o.i)}
-              y={clampedY(o.amountMinor) - 6}
-              fontSize={10}
-              fill={Colors.dark.text3}
-              textAnchor="middle"
-            >
-              {formatMoney(o.amountMinor, { sign: 'none' })}
-            </SvgText>
-          ))}
-        </Svg>
+          <Svg
+            width={WIDTH}
+            height={HEIGHT + LABEL_GUTTER}
+            viewBox={`0 ${-LABEL_GUTTER} ${WIDTH} ${HEIGHT + LABEL_GUTTER}`}
+          >
+            {areaD ? <Path d={areaD} fill={Colors.dark.surface3} /> : null}
+            {lineD ? <Path d={lineD} stroke={Colors.dark.text} strokeWidth={1.5} fill="none" /> : null}
+            <SvgLine
+              x1={0}
+              x2={WIDTH}
+              y1={meanY}
+              y2={meanY}
+              stroke={Colors.dark.text3}
+              strokeWidth={1}
+              strokeDasharray="4,4"
+            />
+            {outliers.map((o) => (
+              <SvgText
+                key={o.i}
+                testID={`outlier-label-${o.i}`}
+                x={xScale(o.i)}
+                y={clampedY(o.amountMinor) - 6}
+                fontSize={10}
+                fill={Colors.dark.text3}
+                textAnchor="middle"
+              >
+                {formatMoney(o.amountMinor, { sign: 'none' })}
+              </SvgText>
+            ))}
+          </Svg>
+        </PickLayer>
       </View>
       <View style={styles.axisRow}>
         <ThemedText type="caption" themeColor="text3">
@@ -136,6 +176,10 @@ const styles = StyleSheet.create({
   card: { gap: Spacing.two },
   empty: { paddingVertical: Spacing.three, textAlign: 'center' },
   chartWrap: { alignItems: 'center' },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
   axisRow: { flexDirection: 'row', justifyContent: 'space-between' },
 });

@@ -38,7 +38,21 @@ export interface CoinflowSmsNativeModule {
    * redraw. Returns false if it could not be stored. Never throws.
    */
   publishWidgetSnapshot(json: string): boolean;
+  /** CR-44 (§47.5) — whether Android currently lets this app install packages ("Install unknown apps"). */
+  canInstallPackages(): boolean;
+  /** Opens Android's "Install unknown apps" page for this app. Returns false if it could not be opened. */
+  openInstallPermissionSettings(): boolean;
+  /** Streaming SHA-256 (lower-case hex) of a local file, or `null` if it cannot be read. */
+  sha256FileAsync(path: string): Promise<string | null>;
+  /**
+   * Hands a downloaded APK to Android's `PackageInstaller` and resolves with the outcome once Android reports one
+   * (the confirm screen is Android's own). Never rejects.
+   */
+  installApkAsync(path: string): Promise<InstallResult>;
 }
+
+/** What Android said about an install attempt (§47.5). `installed` is rarely seen — the app is replaced while it runs. */
+export type InstallResult = 'installed' | 'cancelled' | 'signature' | 'storage' | 'failed';
 
 /** What the system said about a send. `'sent'` is "accepted by the radio", not "delivered". */
 export type SendSmsResult = 'sent' | 'failed';

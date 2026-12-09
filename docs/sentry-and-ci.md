@@ -351,6 +351,17 @@ run Gradle, find the output file, rename it, upload it somewhere, tell people th
 workflow does all of that in one push. The download link never changes between releases either
 — see below.
 
+### What the release now checks for you (CR-44 — the app updates itself from these releases)
+
+CoinFlow can now tell you a newer version exists and download it from this very release page (Settings › App updates). To make that safe, the release workflow refuses to publish when something is off:
+
+- **The tag must equal the app's version.** `v2.3.0` needs `"version": "2.3.0"` in `app.json`. (If the APK said 2.2.0 inside while the tag said 2.3.0, every phone would be offered the "new" version forever.)
+- **The built APK must report that same version, and a `versionCode` higher than the previous release's.** Bump `android.versionCode` in `app.json` on every release — Android refuses an update whose code is not higher.
+- **It must be signed with the release key.** The key's SHA-256 fingerprint is `2719b07b693dd48a7897aa3def4129de6b066d281e8f3d20ed20f4e5c6add7a9`; the workflow fails if the APK carries a different one (a different key would make every update fail on every phone). Keep a backup of the keystore somewhere safe outside the repo — if it is ever lost, nobody can update in place again.
+- **A checksum file is published next to the APK.** `coinflow.apk.sha256` (written by the workflow) is what the app compares its download against. If you ever publish a release by hand, upload that file too — without it the app offers only "Download in browser".
+
+**Before you tag:** bump `version` and `android.versionCode` in `app.json`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. If you build locally with Gradle from an existing `android/` folder, run `npx expo prebuild --platform android` first so the folder picks up the new version and any manifest changes.
+
 ### The one link that always works
 
 **https://github.com/CKarthikeshwar/coinflow/releases/latest/download/coinflow.apk**

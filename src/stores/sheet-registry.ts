@@ -42,7 +42,8 @@ export type SheetName =
   | 'editAccount'
   | 'analyticsAccounts' // CR-27 — Analytics › Accounts filter (SPEC-UI-UX.md §6.10)
   | 'analyticsCategories' // CR-27 — Analytics › Categories filter
-  | 'moveUnassigned'; // CR-29 — My accounts › No account › Move to account
+  | 'moveUnassigned' // CR-29 — My accounts › No account › Move to account
+  | 'appUpdate'; // CR-44 — App updates (SPEC-UI-UX.md §6.26)
 
 type SheetRegistryStore = {
   current: SheetName | null;

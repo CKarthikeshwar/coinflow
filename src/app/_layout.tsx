@@ -58,6 +58,7 @@ import { SmsReconciler } from '@/features/app-shell/sms-reconciler';
 import { WidgetLinkRouter } from '@/features/app-shell/widget-link-router';
 import { WidgetSync } from '@/features/app-shell/widget-sync';
 import { ToastHost } from '@/features/app-shell/toast-host';
+import { UpdateHost } from '@/features/updates/update-host';
 import { UndoHost } from '@/features/transactions/undo-host';
 
 SplashScreen.preventAutoHideAsync();
@@ -86,6 +87,7 @@ export default function RootLayout() {
                   <WidgetLinkRouter />
                   <SmsReconciler />
                   <WidgetSync />
+                  <UpdateHost />
                 </BottomSheetModalProvider>
               </AppBackground>
               <AnimatedSplashOverlay />

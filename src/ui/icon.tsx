@@ -34,6 +34,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleCheck,
   CircleQuestionMark,
   Clapperboard,
   Clock,
@@ -75,6 +76,7 @@ import {
   TriangleAlert,
   Undo2,
   Users,
+  WifiOff,
   Utensils,
   Wallet,
   X,
@@ -141,6 +143,8 @@ const ICONS = {
   'shield-check': ShieldCheck,
   'trash-2': Trash2,
   download: Download,
+  'circle-check': CircleCheck, // CR-44 — App updates (UI-111/UI-112)
+  'wifi-off': WifiOff,
   bookmark: Bookmark, // CR-12 — Settings › Default category
   users: Users, // V2 — split payments (SPEC-UI-UX.md §6.17)
   'layout-grid': LayoutGrid, // V2 — Settings › Widgets (§6.24)

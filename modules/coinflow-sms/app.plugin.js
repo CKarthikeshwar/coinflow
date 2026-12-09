@@ -5,6 +5,7 @@
  *   - `RECEIVE_SMS` + `READ_SMS` (+ `SEND_SMS` for split requests, V2) <uses-permission>
  *   - the <receiver> for `SMS_RECEIVED` (exported, guarded by `BROADCAST_SMS`)
  *   - the <service> for the headless-JS task host
+ *   - CR-44: `REQUEST_INSTALL_PACKAGES` and the non-exported `InstallResultReceiver` that gets Android's install status
  *   - V2: the four home-screen widget <receiver>s (Summary / Queue / Quick add — §44.4; Balances — §46.10); no new permission
  *
  * `allowBackup="false"` (D21) is handled by `expo-build-properties`, not here.
@@ -18,7 +19,15 @@ const RECEIVER = 'expo.modules.coinflowsms.SmsReceiver';
 const SERVICE = 'expo.modules.coinflowsms.CoinflowSmsHeadlessTaskService';
 const STORE_JOB_SERVICE = 'expo.modules.coinflowsms.SmsStoreJobService';
 // SEND_SMS (V2, §42.3 / IMP-098) is optional at runtime — requested only when the user sends a split request.
-const PERMISSIONS = ['android.permission.RECEIVE_SMS', 'android.permission.READ_SMS', 'android.permission.SEND_SMS'];
+// REQUEST_INSTALL_PACKAGES (CR-44, §47.5) is not a runtime prompt: it lets the app ask Android to install a downloaded update;
+// Android still needs the user's per-app "Install unknown apps" switch and its own confirm screen.
+const PERMISSIONS = [
+  'android.permission.RECEIVE_SMS',
+  'android.permission.READ_SMS',
+  'android.permission.SEND_SMS',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
+];
+const INSTALL_RECEIVER = 'expo.modules.coinflowsms.InstallResultReceiver';
 const SMS_RECEIVED_ACTION = 'android.provider.Telephony.SMS_RECEIVED';
 // V2 widgets (§44.4): provider class → the `res/xml` info file + picker label shipped by this module.
 const WIDGETS = [
@@ -90,6 +99,11 @@ function withCoinflowSms(config) {
         'intent-filter': [{ action: [{ $: { 'android:name': 'android.appwidget.action.APPWIDGET_UPDATE' } }] }],
         'meta-data': [{ $: { 'android:name': 'android.appwidget.provider', 'android:resource': w.xml } }],
       });
+    }
+
+    // CR-44 (§47.5): receives PackageInstaller status broadcasts through an explicit intent — never exported.
+    if (!app.receiver.some((r) => r.$?.['android:name'] === INSTALL_RECEIVER)) {
+      app.receiver.push({ $: { 'android:name': INSTALL_RECEIVER, 'android:exported': 'false' } });
     }
 
     return cfg;

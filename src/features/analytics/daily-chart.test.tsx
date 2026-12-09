@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 
 import { DailyChart } from './daily-chart';
 
@@ -63,4 +63,39 @@ it('does not render any outlier label when nothing exceeds yMax', async () => {
   ];
   const { queryAllByTestId } = await render(<DailyChart series={series} yMax={100} mean={65} />);
   expect(queryAllByTestId(/^outlier-label-/)).toHaveLength(0);
+});
+
+describe('tap a day to read it (CR-31)', () => {
+  const day = (d: number) => new Date(2026, 9, d).getTime();
+  const series = [
+    { dayStartMs: day(1), amountMinor: 10_000 },
+    { dayStartMs: day(2), amountMinor: 0 },
+    { dayStartMs: day(3), amountMinor: 500_000 }, // above yMax
+  ];
+
+  it('swaps the average for the picked day and puts it back when the same day is tapped again', async () => {
+    const { getByTestId, getByText, queryByText } = await render(<DailyChart series={series} yMax={20_000} mean={170_000} />);
+    const layer = getByTestId('daily-pick');
+    await fireEvent(layer, 'responderGrant', { nativeEvent: { locationX: 0 } });
+    expect(getByText('Thu 1 Oct · ₹100')).toBeTruthy();
+    expect(queryByText(/^avg/)).toBeNull();
+    await fireEvent(layer, 'responderRelease', { nativeEvent: {} });
+    await fireEvent(layer, 'responderGrant', { nativeEvent: { locationX: 0 } });
+    await fireEvent(layer, 'responderRelease', { nativeEvent: {} });
+    expect(getByText('avg ₹1,700')).toBeTruthy();
+  });
+
+  it('shows a clipped day’s real amount and says it is above the graph', async () => {
+    const { getByTestId, getByText } = await render(<DailyChart series={series} yMax={20_000} mean={170_000} />);
+    await fireEvent(getByTestId('daily-pick'), 'responderGrant', { nativeEvent: { locationX: 320 } });
+    expect(getByText('Sat 3 Oct · ₹5,000')).toBeTruthy();
+    expect(getByText(/above the graph/)).toBeTruthy();
+  });
+
+  it('forgets the pick when the period changes', async () => {
+    const { getByTestId, getByText, rerender } = await render(<DailyChart series={series} yMax={20_000} mean={170_000} />);
+    await fireEvent(getByTestId('daily-pick'), 'responderGrant', { nativeEvent: { locationX: 0 } });
+    await rerender(<DailyChart series={series.slice(0, 2)} yMax={20_000} mean={5_000} />);
+    expect(getByText('avg ₹50')).toBeTruthy();
+  });
 });

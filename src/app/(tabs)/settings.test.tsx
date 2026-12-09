@@ -10,13 +10,17 @@ let mockDefaultCategoryId: string | null;
 jest.mock('expo-router', () => ({ router: { push: (...args: unknown[]) => mockRouterPush(...args) } }));
 jest.mock('expo-constants', () => ({ expoConfig: { version: '4.5.6' } }));
 let mockDefaultIncomeCategoryId: string | null;
+let mockLatestUpdate: { version: string } | null = null;
 jest.mock('@/db/repositories/categories', () => ({
   useCategories: () => ({ data: [{ id: 'cat-food', name: 'Food', appliesTo: 'expense' }, { id: 'cat-salary', name: 'Salary', appliesTo: 'income' }] }),
   resolveDefaultCategory: (id: string | null, list: { id: string; name: string; appliesTo: string }[], kind = 'expense') =>
     list.find((c) => c.id === id && c.appliesTo === kind) ?? null,
 }));
 jest.mock('@/db/repositories/settings', () => ({
-  useSetting: (key: string) => ({ value: key === 'defaultIncomeCategoryId' ? mockDefaultIncomeCategoryId : mockDefaultCategoryId }),
+  useSetting: (key: string) => ({
+    value:
+      key === 'update.latest' ? mockLatestUpdate : key === 'defaultIncomeCategoryId' ? mockDefaultIncomeCategoryId : mockDefaultCategoryId,
+  }),
 }));
 jest.mock('@/hooks/use-permission-status', () => ({ usePermissionStatus: () => mockPermission }));
 
@@ -25,6 +29,7 @@ beforeEach(() => {
   mockPermission = { sms: 'granted' };
   mockDefaultCategoryId = null;
   mockDefaultIncomeCategoryId = null;
+  mockLatestUpdate = null;
 });
 
 it('renders all six rows and the version footer', async () => {
@@ -72,4 +77,19 @@ it('tapping a row pushes its route', async () => {
   expect(mockRouterPush).toHaveBeenCalledWith('/account-rules');
   await fireEvent.press(getByText('Data'));
   expect(mockRouterPush).toHaveBeenCalledWith('/data');
+});
+
+it('CR-44 — has an App updates row that opens the page, with no dot while up to date', async () => {
+  const { getByText, queryByText, queryByLabelText } = await render(<SettingsScreen />);
+  expect(queryByText('New version available')).toBeNull();
+  expect(queryByLabelText('New version available')).toBeNull();
+  await fireEvent.press(getByText('App updates'));
+  expect(mockRouterPush).toHaveBeenCalledWith('/app-updates');
+});
+
+it('CR-44 — shows "New version available" and a dot while a newer version is known', async () => {
+  mockLatestUpdate = { version: 'v9.0.0' };
+  const { getByText, getByLabelText } = await render(<SettingsScreen />);
+  expect(getByText('New version available')).toBeTruthy();
+  expect(getByLabelText('New version available')).toBeTruthy();
 });

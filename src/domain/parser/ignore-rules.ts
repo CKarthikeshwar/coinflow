@@ -27,7 +27,7 @@ import type { IgnoreReason } from './types';
 const OTP_RE = /\botp\b|one[- ]time password|verification code|do not share|\b\d{4,8}\b\s+is your/i;
 
 const PROMO_RE =
-  /\boffer\b|cashback up to|apply now|pre-?approved|\bloan\b|emi option|\bsale\b|discount/i;
+  /\boffer\b|cashback up to|apply now|pre-?approved|\bloan\b|emi option|\bsale\b|discount|not been used|use your card at/i;
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
 
 const BALANCE_ONLY_RE = /avl bal|available balance|a\/c balance/i;
