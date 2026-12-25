@@ -20,9 +20,11 @@
  */
 
 import {
+  ArrowDownLeft,
   ArrowDownToLine,
   ArrowLeft,
   ArrowLeftRight,
+  ArrowUpRight,
   BadgeIndianRupee,
   BanknoteArrowDown,
   Banknote,
@@ -43,6 +45,7 @@ import {
   Download,
   EllipsisVertical,
   Eye,
+  FileText,
   EyeOff,
   Funnel,
   GraduationCap,
@@ -155,6 +158,10 @@ const ICONS = {
   'trending-down': TrendingDown,
   // CR-34 — transfers between your own accounts, Merge into…
   'arrow-left-right': ArrowLeftRight,
+  // CR-48 — Import a statement: payment direction on preview rows, the file card
+  'arrow-up-right': ArrowUpRight,
+  'arrow-down-left': ArrowDownLeft,
+  'file-text': FileText,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

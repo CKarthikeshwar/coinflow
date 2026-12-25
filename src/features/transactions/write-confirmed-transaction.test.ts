@@ -112,6 +112,14 @@ describe('writeConfirmedTransaction', () => {
     );
   });
 
+  it('gives a saved imported-statement item source=import, keeping its batch tag and key (CR-48)', () => {
+    writeConfirmedTransaction(draft(), { sender: 'import:phonepe:lq2x9a', receivedAt: 1_700_000_000_000, dedupeKey: 'import-key-1' });
+    const txn = mockInsertedRows.find((r) => r.__table === 'transaction');
+    expect(txn).toEqual(
+      expect.objectContaining({ source: 'import', smsSender: 'import:phonepe:lq2x9a', dedupeKey: 'import-key-1' }),
+    );
+  });
+
   it('confirms the source Suggestion when mode is confirm', () => {
     writeConfirmedTransaction(draft({ sourceId: 'sug-1' }), null);
     expect(mockUpdates).toContainEqual(

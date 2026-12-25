@@ -262,6 +262,14 @@ export default function TransactionDetailsScreen() {
         <DetailRow label="Date & time" value={format(new Date(txn.occurredAt), 'd MMM yyyy · h:mm a')} />
         {txn.description ? <DetailRow label="Description" value={txn.description} /> : null}
 
+        {txn.source === 'import' ? (
+          <View style={styles.provenance}>
+            <Icon name="file-text" size={14} color="text3" />
+            <ThemedText type="caption" themeColor="text3">
+              Imported from a statement · {format(new Date(txn.occurredAt), 'd MMM')}
+            </ThemedText>
+          </View>
+        ) : null}
         {txn.source === 'sms' ? (
           <View style={styles.provenance}>
             <Icon name="shield-check" size={14} color="text3" />

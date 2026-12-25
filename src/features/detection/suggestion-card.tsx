@@ -56,12 +56,14 @@ export type SuggestionCardProps = {
   known: boolean;
   /** UI-109 — which of your accounts the SMS named ("HDFC ··672"); omitted when it named none. */
   accountName?: string;
+  /** CR-48 — came from an imported statement: a small "Imported" chip before the label (UI-118). */
+  imported?: boolean;
   onOpen: () => void;
   onSave?: () => void;
   onDismiss: () => void;
 };
 
-export function SuggestionCard({ suggestion, known, accountName, onOpen, onSave, onDismiss }: SuggestionCardProps) {
+export function SuggestionCard({ suggestion, known, accountName, imported = false, onOpen, onSave, onDismiss }: SuggestionCardProps) {
   const iconName: IconName = suggestion.paymentMethod ? METHOD_ICON[suggestion.paymentMethod] : 'credit-card';
 
   return (
@@ -74,10 +76,19 @@ export function SuggestionCard({ suggestion, known, accountName, onOpen, onSave,
           <ThemedText type="title">
             {amountLabel(suggestion)}
           </ThemedText>
-          <ThemedText type="label" themeColor="text3">
-            {descriptorFor(suggestion)}
-            {accountName ? ` · ${accountName}` : ''} · {formatWhen(suggestion.smsReceivedAt)}
-          </ThemedText>
+          <View style={styles.labelRow}>
+            {imported ? (
+              <View style={styles.importedChip}>
+                <ThemedText type="caption" themeColor="text2">
+                  Imported
+                </ThemedText>
+              </View>
+            ) : null}
+            <ThemedText type="label" themeColor="text3" style={styles.labelText} numberOfLines={1}>
+              {descriptorFor(suggestion)}
+              {accountName ? ` · ${accountName}` : ''} · {formatWhen(suggestion.smsReceivedAt)}
+            </ThemedText>
+          </View>
         </View>
       </Pressable>
       <View style={styles.actions}>
@@ -116,6 +127,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   textCol: { flex: 1, gap: 2 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  labelText: { flexShrink: 1 },
+  importedChip: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: Radius.pill, backgroundColor: Colors.dark.surface3 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   saveButton: { paddingHorizontal: Spacing.three, minHeight: 36 },
   overflow: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

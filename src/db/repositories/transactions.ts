@@ -74,7 +74,7 @@ export type InsertTransactionInput = {
   note?: string | null;
   description?: string | null;
   occurredAt: number;
-  source: 'manual' | 'sms';
+  source: 'manual' | 'sms' | 'import';
   smsSender?: string | null;
   smsReceivedAt?: number | null;
   dedupeKey?: string | null;

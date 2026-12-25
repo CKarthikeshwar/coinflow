@@ -21,14 +21,16 @@ import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, Radius, Spacing } from '@/constants/theme';
 import { clearAllData } from '@/db/maintenance';
 import { setSetting, useSetting } from '@/db/repositories/settings';
 import { armCrashReporting } from '@/services/crash';
 
 import { sendDiagnostics } from '@/features/settings/diagnostics';
+import { startImport } from '@/services/statement-import';
 import { exportCsv, exportJson } from '@/features/settings/export';
 import { Button } from '@/ui/button';
+import { SelectorRow } from '@/ui/selector-row';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ThemedText } from '@/ui/themed-text';
 import { TopBar } from '@/ui/top-bar';
@@ -86,11 +88,21 @@ export default function DataScreen() {
         ) : null}
 
         <ThemedText type="label" themeColor="text3" style={styles.sectionLabel}>
+          Import
+        </ThemedText>
+        <View style={styles.importRow}>
+          <SelectorRow icon="arrow-down-to-line" label="Import a statement" value="CSV file" onPress={() => void startImport()} />
+        </View>
+        <ThemedText type="caption" themeColor="text3" style={styles.diagnosticsCopy}>
+          Adds payments that SMS missed. You review them first.
+        </ThemedText>
+
+        <ThemedText type="label" themeColor="text3" style={styles.sectionLabel}>
           Diagnostics
         </ThemedText>
         <ThemedText type="caption" themeColor="text3" style={styles.diagnosticsCopy}>
-          Bundle device info, permission state, and recent app activity — no messages or amounts —
-          to send when reporting a bug.
+          Device info, permissions and recent app activity. No messages or amounts. Send it when
+          reporting a bug.
         </ThemedText>
         <Button variant="ghost" onPress={() => handleExport('diagnostics')} style={styles.clearButton}>
           Send diagnostics
@@ -148,6 +160,7 @@ const styles = StyleSheet.create({
   exportButton: { flex: 1 },
   error: { paddingTop: Spacing.two },
   diagnosticsCopy: { paddingBottom: Spacing.two },
+  importRow: { borderRadius: Radius.control, backgroundColor: Colors.dark.surface2, overflow: 'hidden', marginBottom: Spacing.two },
   crashRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   crashCopy: { flex: 1 },
   clearButton: {},

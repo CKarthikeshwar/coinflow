@@ -82,6 +82,7 @@ import { MergeSheet } from '@/features/splits/merge-sheet';
 import { SplitSheet } from '@/features/splits/split-sheet';
 import { FilterSheet } from '@/features/transactions/filter-sheet';
 import { TransactionSheetBody } from '@/features/transactions/transaction-sheet';
+import { ImportStatementSheet } from '@/features/statement-import/import-sheet';
 import { UpdateSheet } from '@/features/updates/update-sheet';
 
 // SPEC-UI-UX.md §3.5 — sheet slide-up/dismiss is the `slow` (320ms) token; @gorhom's Android
@@ -126,7 +127,7 @@ export function SheetHost() {
       ? accountDirty
       : current === 'appUpdate'
         ? updateBusy
-        : current === 'filter' || current === 'merge' || current === 'moveUnassigned'
+        : current === 'filter' || current === 'merge' || current === 'moveUnassigned' || current === 'importStatement'
           ? false
           : current === 'editAccountRule'
             ? accountRuleDirty
@@ -256,6 +257,7 @@ export function SheetHost() {
       {current === 'analyticsCategories' ? <AnalyticsCategoriesSheet /> : null}
       {current === 'moveUnassigned' ? <MoveUnassignedSheet /> : null}
       {current === 'appUpdate' ? <UpdateSheet /> : null}
+      {current === 'importStatement' ? <ImportStatementSheet /> : null}
     </BottomSheetModal>
   );
 }

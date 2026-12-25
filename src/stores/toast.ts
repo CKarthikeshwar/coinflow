@@ -28,7 +28,9 @@ type ToastAction = { label: string; onPress: () => void };
 type ToastStore = {
   message: string | null;
   action: ToastAction | null;
-  show: (message: string, action?: ToastAction, durationMs?: number) => void;
+  /** CR-48 — a second button after the first ("74 added to Review Queue · Undo · View"). */
+  secondAction: ToastAction | null;
+  show: (message: string, action?: ToastAction, durationMs?: number, secondAction?: ToastAction) => void;
   clear: () => void;
 };
 
@@ -37,17 +39,18 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 export const useToast = create<ToastStore>((set) => ({
   message: null,
   action: null,
-  show: (message, action, durationMs = TOAST_DURATION_MS) => {
+  secondAction: null,
+  show: (message, action, durationMs = TOAST_DURATION_MS, secondAction) => {
     if (timer) clearTimeout(timer);
-    set({ message, action: action ?? null });
+    set({ message, action: action ?? null, secondAction: secondAction ?? null });
     timer = setTimeout(() => {
       timer = null;
-      set({ message: null, action: null });
+      set({ message: null, action: null, secondAction: null });
     }, durationMs);
   },
   clear: () => {
     if (timer) clearTimeout(timer);
     timer = null;
-    set({ message: null, action: null });
+    set({ message: null, action: null, secondAction: null });
   },
 }));

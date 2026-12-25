@@ -1,10 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import type { AccountRule, Suggestion } from '@/db/schema';
-import { countPending } from '@/db/repositories/suggestions';
+import { countNotifiablePending } from '@/db/repositories/suggestions';
 
 import { cancelForSuggestion, postForSuggestion, refreshGroupSummary, TXN_GROUP_IDENTIFIER } from './post';
 
-jest.mock('@/db/repositories/suggestions', () => ({ countPending: jest.fn() }));
+jest.mock('@/db/repositories/suggestions', () => ({ countNotifiablePending: jest.fn() }));
 jest.mock('@/db/repositories/accounts', () => ({ getAccount: jest.fn(() => null) }));
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(),
@@ -12,7 +12,7 @@ jest.mock('expo-notifications', () => ({
   dismissNotificationAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
-const countPendingMock = countPending as jest.Mock;
+const countNotifiablePendingMock = countNotifiablePending as jest.Mock;
 const getPermissionsMock = Notifications.getPermissionsAsync as jest.Mock;
 const scheduleMock = Notifications.scheduleNotificationAsync as jest.Mock;
 const dismissMock = Notifications.dismissNotificationAsync as jest.Mock;
@@ -53,7 +53,7 @@ const KNOWN_RULE: AccountRule = {
 beforeEach(() => {
   jest.clearAllMocks();
   getPermissionsMock.mockResolvedValue({ status: 'granted' });
-  countPendingMock.mockReturnValue(1);
+  countNotifiablePendingMock.mockReturnValue(1);
 });
 
 describe('§31.7 — permission off is silent', () => {
@@ -65,7 +65,7 @@ describe('§31.7 — permission off is silent', () => {
 
   it('refreshGroupSummary does nothing when permission is not granted', async () => {
     getPermissionsMock.mockResolvedValue({ status: 'denied' });
-    countPendingMock.mockReturnValue(3);
+    countNotifiablePendingMock.mockReturnValue(3);
     await refreshGroupSummary();
     expect(scheduleMock).not.toHaveBeenCalled();
     expect(dismissMock).not.toHaveBeenCalled();
@@ -83,21 +83,21 @@ describe('postForSuggestion', () => {
 
 describe('refreshGroupSummary (§31.4)', () => {
   it('dismisses the group summary when 0 pending', async () => {
-    countPendingMock.mockReturnValue(0);
+    countNotifiablePendingMock.mockReturnValue(0);
     await refreshGroupSummary();
     expect(dismissMock).toHaveBeenCalledWith(TXN_GROUP_IDENTIFIER);
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 
   it('dismisses the group summary when exactly 1 pending (no group needed)', async () => {
-    countPendingMock.mockReturnValue(1);
+    countNotifiablePendingMock.mockReturnValue(1);
     await refreshGroupSummary();
     expect(dismissMock).toHaveBeenCalledWith(TXN_GROUP_IDENTIFIER);
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 
   it('posts/replaces the group summary with the count in the title when 2+ pending', async () => {
-    countPendingMock.mockReturnValue(5);
+    countNotifiablePendingMock.mockReturnValue(5);
     await refreshGroupSummary();
     expect(scheduleMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -110,7 +110,7 @@ describe('refreshGroupSummary (§31.4)', () => {
 
 describe('cancelForSuggestion', () => {
   it('dismisses that notification and recounts the summary', async () => {
-    countPendingMock.mockReturnValue(0);
+    countNotifiablePendingMock.mockReturnValue(0);
     await cancelForSuggestion('sug-1');
     expect(dismissMock).toHaveBeenCalledWith('sug:sug-1');
     expect(dismissMock).toHaveBeenCalledWith(TXN_GROUP_IDENTIFIER);

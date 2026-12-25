@@ -11,6 +11,7 @@ import { Toast } from '@/ui/toast';
 export function ToastHost() {
   const message = useToast((s) => s.message);
   const action = useToast((s) => s.action);
+  const secondAction = useToast((s) => s.secondAction);
 
-  return <Toast visible={message !== null} message={message ?? ''} action={action} />;
+  return <Toast visible={message !== null} message={message ?? ''} action={action} secondAction={secondAction} />;
 }

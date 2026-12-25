@@ -33,6 +33,7 @@ import { setSetting, useSetting } from '@/db/repositories/settings';
 import { dismissAllPending, usePendingSuggestions } from '@/db/repositories/suggestions';
 import type { MyAccount, Suggestion } from '@/db/schema';
 import { isKnownAccountRule } from '@/domain/categorize';
+import { isImportSender } from '@/domain/statement/import-sender';
 import { usePermissionStatus } from '@/hooks/use-permission-status';
 import { cancelAllSuggestionNotifications } from '@/services/notifications/post';
 import { handleDiscard, handleSave, handleSaveAll } from '@/services/notifications/respond';
@@ -59,6 +60,7 @@ function QueueRow({ suggestion, account }: { suggestion: Suggestion; account: My
       suggestion={suggestion}
       known={known}
       accountName={suggestion.accountId ? accountName(account) : undefined}
+      imported={isImportSender(suggestion.smsSender)}
       onOpen={() => openSheet('confirm', { suggestionId: suggestion.id })}
       onSave={known ? () => handleSave(suggestion.id) : undefined}
       onDismiss={() => handleDiscard(suggestion.id)}

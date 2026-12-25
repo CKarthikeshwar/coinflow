@@ -47,6 +47,7 @@ import { dismissSuggestion, getSuggestion, listPending } from '@/db/repositories
 import { linkTransferIfAny } from '@/db/repositories/transfers';
 import { accountRules, suggestions, transactions } from '@/db/schema';
 import { isKnownAccountRule, ruleCategoryFor } from '@/domain/categorize';
+import { isImportSender } from '@/domain/statement/import-sender';
 
 import { cancelForSuggestion } from './post';
 
@@ -115,7 +116,7 @@ export async function handleSave(suggestionId: string): Promise<SaveOutcome> {
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
-        source: 'sms',
+        source: isImportSender(suggestion.smsSender) ? 'import' : 'sms',
         smsSender: suggestion.smsSender,
         smsReceivedAt: suggestion.smsReceivedAt,
         dedupeKey: suggestion.dedupeKey,
@@ -189,7 +190,7 @@ export async function handleSaveAll(defaults: SaveAllDefaults): Promise<SaveAllO
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
-          source: 'sms',
+          source: isImportSender(suggestion.smsSender) ? 'import' : 'sms',
           smsSender: suggestion.smsSender,
           smsReceivedAt: suggestion.smsReceivedAt,
           dedupeKey: suggestion.dedupeKey,

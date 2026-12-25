@@ -90,7 +90,9 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           SENTRY_DISABLE_AUTO_UPLOAD: 'true'
-        run: ./gradlew assembleRelease
+        # arm64-only: ~45 MB instead of ~118 MB with all four ABIs (SPEC/traceability.md, APK size entry).
+        # Every release up to v2.2.0 was built this way by hand; v2.3.1 was the first built by CI and came out at 118 MB.
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 
       # Fixed filename on purpose — see the file header above.
       - name: Rename the build output

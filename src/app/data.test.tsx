@@ -9,6 +9,7 @@ const mockExportCsv = jest.fn();
 const mockSendDiagnostics = jest.fn();
 const mockSetSetting = jest.fn();
 const mockArmCrashReporting = jest.fn();
+const mockStartImport = jest.fn();
 let mockCrashReportingValue: boolean | undefined;
 
 jest.mock('expo-router', () => ({ router: { back: (...args: unknown[]) => mockRouterBack(...args) } }));
@@ -17,6 +18,7 @@ jest.mock('@/db/repositories/settings', () => ({
   useSetting: () => ({ value: mockCrashReportingValue }),
   setSetting: (...args: unknown[]) => mockSetSetting(...args),
 }));
+jest.mock('@/services/statement-import', () => ({ startImport: (...args: unknown[]) => mockStartImport(...args) }));
 jest.mock('@/services/crash', () => ({ armCrashReporting: (...args: unknown[]) => mockArmCrashReporting(...args) }));
 jest.mock('@/features/settings/export', () => ({
   exportJson: (...args: unknown[]) => mockExportJson(...args),
@@ -34,6 +36,7 @@ beforeEach(() => {
   mockSendDiagnostics.mockReset().mockResolvedValue(undefined);
   mockSetSetting.mockReset();
   mockArmCrashReporting.mockReset();
+  mockStartImport.mockReset();
   mockCrashReportingValue = false;
 });
 
@@ -107,4 +110,11 @@ it('toggling crash reporting off disarms Sentry', async () => {
   await fireEvent(getByRole('switch'), 'valueChange', false);
   expect(mockSetSetting).toHaveBeenCalledWith('crashReportingEnabled', false);
   expect(mockArmCrashReporting).toHaveBeenCalledWith(false);
+});
+
+it('Import a statement opens the import flow (UI-114)', async () => {
+  const { getByText } = await render(<DataScreen />);
+  expect(getByText('Adds payments that SMS missed. You review them first.')).toBeTruthy();
+  await fireEvent.press(getByText('Import a statement'));
+  expect(mockStartImport).toHaveBeenCalledTimes(1);
 });

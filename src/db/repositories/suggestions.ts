@@ -41,7 +41,7 @@
  *   separate async path to keep in sync.
  */
 
-import { and, count, desc, eq, lt } from 'drizzle-orm';
+import { and, count, desc, eq, like, lt, not } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -159,6 +159,19 @@ export function countPending(): number {
     .select({ n: count() })
     .from(suggestions)
     .where(eq(suggestions.status, 'pending'))
+    .get();
+  return row?.n ?? 0;
+}
+
+/**
+ * CR-48 — pending suggestions that notify the user. An imported statement's items (`smsSender` starting `import:`)
+ * wait in the Review Queue silently, so the "N transactions to review" notification must not count them.
+ */
+export function countNotifiablePending(): number {
+  const row = db
+    .select({ n: count() })
+    .from(suggestions)
+    .where(and(eq(suggestions.status, 'pending'), not(like(suggestions.smsSender, 'import:%'))))
     .get();
   return row?.n ?? 0;
 }

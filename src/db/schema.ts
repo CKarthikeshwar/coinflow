@@ -144,7 +144,8 @@ export const transactions = sqliteTable(
     createdAt: integer('createdAt').notNull().$defaultFn(nowMs),
     updatedAt: integer('updatedAt').notNull().$defaultFn(nowMs),
     deletedAt: integer('deletedAt'), // soft-delete for Undo (D26)
-    source: text('source', { enum: ['manual', 'sms'] }).notNull(),
+    // 'import' = a Review Queue item that came from an imported statement (CR-48) — TS-level only, plain TEXT column
+    source: text('source', { enum: ['manual', 'sms', 'import'] }).notNull(),
     smsSender: text('smsSender'),
     smsReceivedAt: integer('smsReceivedAt'),
     dedupeKey: text('dedupeKey'), // copied from the originating suggestion (§17.3)

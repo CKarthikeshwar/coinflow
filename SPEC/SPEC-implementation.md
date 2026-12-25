@@ -4262,6 +4262,9 @@ What shipped, and where it differs from the sketch above (the sketch was not wro
 - **CR-45** (2026-11-09, user-reported on-device, **fix for v2.3.1**) — **Parser: a card-inactivity reminder was recorded as a transaction (§16).** Canara's "your Debit Card ending 5342 has not been used for the last 5 months. Use your card at an ATM/PoS/E-commerce" contains the word *Debit*, which the direction reader took as a debit, and with no amount to stop it the text was saved as an amount-less transaction. `ignore-rules.ts` now treats "not been used" and "use your card at" as promotional (reason `promo`), before any field is read. New corpus case `card-not-used-reminder`. A transaction already saved from such a text stays until the user deletes it.
 - **CR-46** (2026-11-09, user-reported on-device, **fix for v2.3.1**) — **SMS ingest: one SMS recorded twice (§17.3 step 4, §17.8).** Found by reading the phone: the SMS of 4 Nov arrived with a sender timestamp (`date_sent`) of 19:32:56 but was written to the inbox at 19:34:00 (`date`). The live receiver stamps a message with `SmsMessage.timestampMillis` (= `date_sent`), while the reconciliation sweep (`getRecentInboxMessagesAsync`) read `date`; the dedupe key buckets by minute (19:32 vs 19:34), so the two paths made two different keys and the one SMS became two transactions — one saved by a rule, one waiting uncategorized in the Review Queue. The sweep now stamps each message with `date_sent` (falling back to `date` when it is 0), the same value the receiver uses, so both paths produce the same key. The dedupe key itself is unchanged. Existing duplicates are not merged; the user deletes the extra one.
 - **CR-47** (2026-11-09, linked UI-UX CR-31, **built for v2.3.1**) — **Analytics: tap a day on Day by day.** New `features/analytics/chart-pick.tsx` (`usePick`, `PickLayer`: responder-based touch → nearest day, drag scrubs, tap on the picked day clears, a vertical swipe is released to the ScrollView, the pick is tied to the series so a new period drops it); `daily-chart.tsx` wraps its graph in it. No schema change, no new dependency. *(A "Balance by day" card was built the same day and removed again at the owner's request before release — its design is not final; the draft stays in `design-prototype/01-midnight/analytics-balance.html`.)*
+- **CR-48** (2026-12-24, linked UI-UX CR-32, **plan + design approved 2026-12-24; phases 1–3 built 2026-12-24, not yet checked on a device**) — **Import a statement (Part VI, §48).** A user-chosen PhonePe CSV is parsed on the phone and its payments added to the Review Queue unless the app already has them. **Decisions D58–D67:** imports become Review Queue suggestions (D58); **no UTR and no migration** — duplicates use the same facts as the SMS dedupe key (direction, amount, minute) with the *account* in place of the sender, compared in a **±3-minute window** measured on the owner's own data (D59–D61); one-to-one matching (D60); the import has its own `dedupeKey` so a file imported twice adds nothing (D62); a batch is tagged in `smsSender` so *Undo import* can remove the unsaved items (D64); transactions get `source: 'import'` (TS enum only, no DB change, D65); formats are plug-ins and only PhonePe ships first (D66); one new dependency, `expo-document-picker`, no network (D67). Amends `idea.md`'s "no history import" for a **user-chosen file** only. Open: OQ-1 (deleted transactions), OQ-2, OQ-3 (Canara sample). Target v2.4.0.
+- **CR-49** (2026-12-25, **built, to check on a device**) — **Import matching ignores the account (supersedes the account clauses of D61 / D63).** Found on-device: the bank texts name the account by three digits (`··672`) while the PhonePe file says `XX9672`, so they became two accounts and no imported payment matched its SMS copy — every one doubled in the Review Queue. A statement row now matches a pool entry on direction, amount and time (≤ 3 min; 3–30 min is *maybe*) whatever account each is on. The account is still stored on the imported suggestion. `resolveStatementAccounts` also picks the one existing account whose digits end the statement's (`672` ends `9672`) before asking or creating. **Also:** an imported row the user *dismissed* no longer counts as recorded — it comes back as New on the next import (like a deleted transaction); a dismissed bank *text* still counts. (Found on-device: after clearing the doubles, the genuinely new rows were stuck as "recorded".)
+- **CR-50** (2026-12-25, linked UI-UX CR-33, **built, to check on a device**) — **Snackbar height follows the tab bar.** `ui/toast.tsx` reads `useSegments()`; when the first segment is `(tabs)` the bottom offset stays `insets.bottom + TAB_BAR_CLEARANCE` (CR-31), otherwise it is `insets.bottom + Spacing.four`. No store or API change; `ToastHost` and every caller are untouched.
 
 ### 45.7 As built — phase 2 (effective-amount analytics), 2026-09-19
 
@@ -4601,3 +4604,111 @@ Built together, as agreed. **Not yet checked on a device** (needs a release buil
 ### 47.13 How to test it on a phone
 
 An update can only be offered by a release *newer* than the installed build, and an in-app install needs the release to carry `coinflow.apk.sha256`. So: (1) cut the release that contains this feature (CI publishes both files) and install it on the phone; (2) later cut the next release (any version bump); (3) open the phone's app — the prompt appears. Releases made before this feature (up to 2.2.0) have no checksum file, so for them the app offers only "Download in browser" ("Can't check this download"). Run the matrix in §47.9 with the permission off and on, airplane mode, cancel mid-download.
+
+
+---
+
+# Part VI — Import a statement (CR-48, 2026-12-24) — BUILT 2026-12-24 (phases 1–3; not yet checked on a device)
+
+Linked UI/UX: `SPEC-UI-UX.md` §6.27 / CR-32 (**design approved 2026-12-24**). Target release **v2.4.0** (version bump to 2.4.0 / `versionCode` 8 is done at release time). See §48.11 for what was built.
+
+## 48. Import a statement
+
+### 48.1 Why, and what the data showed
+
+On 2026-12-24 a real PhonePe statement (`PhonePe_Statement_Nov2026_Dec2026.csv`, 124 rows, 11 Nov – 11 Dec 2026) was compared, by time only, with the phone's Canara SMS inbox: only **50 of 124**
+rows (40 of 104 debits, 10 of 20 credits) had a Canara SMS within 3 minutes; the nearest-SMS gap stops improving after 3 minutes (40 matches at 3 min, 43 at 10). The missing ones are spread over
+every week and every amount size. So a file import is the only complete source, and **±3 minutes** is the evidence-based duplicate window.
+
+### 48.2 Decisions
+
+| # | Decision |
+|---|---|
+| **D58** | **Import creates Review Queue suggestions, not transactions.** The user still categorises and saves (or *Save all*). *Why:* same review step as every other source; imported payee names are not trusted blindly. *Alternative (direct to Transactions) rejected for v2.4.0 — easy to add later as a switch.* |
+| **D59** | **No UTR column; no migration.** Duplicates are decided by the same facts the SMS dedupe key uses (§17.3) — direction, amount, minute — with the **account** standing in for the SMS sender (a statement has no sender), compared with a time window instead of exact-minute equality. |
+| **D60** | **One-to-one matching.** Each existing entry can account for at most one statement row. Two ₹50 payments in the same minute, with one already recorded, give one *Already recorded* and one *New*. |
+| **D61** | **Window = 3 minutes** (`IMPORT_MATCH_WINDOW_MS = 180_000`), from the 2026-12-24 measurement (§48.1). **Maybe-recorded band = 3 min < gap ≤ 30 min**, same account, direction and amount — shown **unticked**. |
+| **D62** | **An import's own key** stops a second import of the same file: `dedupeKey = sha256('import' + '|' + accountKey + '|' + amountMinor + '|' + floor(occurredAt/60000) + '|' + direction)`. Stored in the existing `suggestion.dedupeKey` (unique) and copied to the transaction on save. Same shape as §17.3, so `hasDedupeKey` already finds it. |
+| **D63** | **What counts as "already there":** non-deleted transactions, **pending** suggestions, and **dismissed** tombstones (a deliberate "no") on the same account (or with no account — every row from before accounts). Soft-deleted transactions do **not** count — **decided 2026-12-24 (OQ-1): a transaction the user deleted comes back as New on the next import.** |
+| **D64** | **A batch is identified by the sender text** — `smsSender = 'import:phonepe:<batchId>'` (`batchId` = base36 of the import time), `smsReceivedAt = occurredAt`. No new column. *Undo import* deletes the **pending** suggestions with that prefix. `suggestion.smsSender` is NOT NULL, hence the value. |
+| **D65** | **Transactions get `source: 'import'`.** `source` is a TypeScript-level enum on a plain TEXT column (no CHECK constraint in migration 0000), so adding `'import'` needs no migration. Code that tests `source === 'sms'` (`transaction/[id].tsx`, `transfers.ts`, `persons.ts`) is reviewed case by case — an import behaves like a manual entry for transfer pairing and like an SMS one for the "Imported" label. |
+| **D66** | **Formats are plug-ins.** `StatementFormat { id, label, detect(lines), parse(lines) }`. v2.4.0 ships **PhonePe CSV** only. A bank format (Canara) is added when a real sample exists; nothing is guessed. |
+| **D67** | **No network, no new native code.** The file is read on the phone. New dependency: `expo-document-picker` (file picker; needs a prebuild). `expo-file-system` is already installed. The "no network" test is unchanged. |
+
+### 48.3 Data
+
+No migration. `transactions.source` gains the TS value `'import'`; `suggestion` rows use `smsSender = 'import:phonepe:<batchId>'`. Nothing else changes in `schema.ts`.
+
+### 48.4 Domain (pure, unit-tested first) — `src/domain/statement/`
+
+**`phonepe-csv.ts` — `parsePhonePeCsv(text): { rows, skipped, meta }`**
+- Split lines; find the **header row by its column names** (`Date`, `Time`, `Transaction Details`, `Transaction ID`, `UTR`, `Transaction Type`, `Credit/debit instrument`, `Amount`) — never by line number. Everything before it (title, duration) is preamble; everything after the last row with a type is footer (the disclaimer) and is ignored.
+- CSV with quoted fields; RFC-4180 quotes; UTF-8 (payee names may contain emoji — kept as is).
+- Row → `{ occurredAt, direction, amountMinor, accountLast4, payee, externalId }`:
+  - `Date` ("Dec 11, 2026") + `Time` ("03:39 pm") → local time (device zone).
+  - `Transaction Type` `DEBIT`/`CREDIT` → `debit`/`credit`; any other value → counted in `skipped`.
+  - `Amount` → paise with exact decimal parsing (`"9.36"` → 936) — never floating point.
+  - `Credit/debit instrument` ("Paid by XX9672" / "Credited to XX9672") → last four digits.
+  - `Transaction Details`: strip a leading "Paid to " / "Received from " → `payee`; "Payment to …" (the `OL…` bill-payment rows) is kept with its text.
+  - `externalId` = Transaction ID (only for the result page's skipped list; **not stored**).
+- Detect: a file whose header lacks the required columns → `null` (the screen says it is not a PhonePe statement).
+
+**`match.ts` — `classifyStatementRows(rows, pool, now): { fresh, already, maybe }`** (pure; `pool` = existing entries as `{ id, kind, accountKey, direction, amountMinor, occurredAt }`)
+1. Drop rows outside the chosen date range.
+2. A row whose D62 key is already in `pool` keys → `already`.
+3. Build all (row, entry) pairs with the same direction + amount, any account (CR-49), and `|Δt| ≤ 180 000 ms`; sort by Δt ascending; assign greedily, each row and each entry used once → matched rows go to `already`.
+4. Remaining rows: if an unclaimed entry has the same direction + amount (any account, CR-49) with `180 000 < |Δt| ≤ 1 800 000` → `maybe`; else `fresh`.
+5. Deterministic and stable: ties broken by row order.
+
+### 48.5 Service — `src/services/statement-import/`
+
+`previewImport(text, { accountId?, range })` → parse → resolve account (§46 `accounts.ts`: match by last four digits of the key; one match → use it; otherwise return `needsAccount: { last4, candidates }`) → load pool (transactions + suggestions in the row span ± 30 min) → classify → return groups and counts. **Writes nothing.**
+
+`commitImport(preview, selectedMaybeIds)` → in one DB transaction: `createSuggestion` for each `fresh` row and each ticked `maybe` row (`status: 'pending'`, `accountId`, amount, direction, time, `account` text, payee into the note/description exactly as an SMS suggestion carries its merchant, `dedupeKey` per D62, `smsSender` per D64); then run the existing category-suggestion pass (§17.3 steps that fill `categoryId` from merchant rules). **Posts no notification** (the notification path in `sms-ingest.ts` is not called). Returns `{ batchId, added, already, skipped, withoutSms }`.
+
+`undoImport(batchId)` (called by the **Undo** action on the snackbar shown after adding, UI-117; no result page) → delete pending suggestions whose `smsSender` starts with `import:phonepe:<batchId>`; returns the count. Saved ones stay.
+
+### 48.6 UI integration
+
+- `src/app/data.tsx` (+ `.web`) gets the **Import a statement** row → `expo-document-picker` (`type: ['text/csv','text/comma-separated-values','application/csv','*/*']` filtered by extension, because Android reports CSV types inconsistently) → `src/app/import-statement.tsx` (+ `.web.tsx` stub, as the other screens).
+- `src/features/statement-import/`: `preview-page`, `account-sheet` (registered in `sheet-registry.ts`), `result-page`, `use-import-flow` (store). Review Queue card: the **Imported** chip, shown when `smsSender` starts with `import:`.
+- Add the Data row to the Settings test and the page tests; the `.web` sibling follows the existing pattern.
+
+### 48.7 Phases
+
+1. **Domain:** `phonepe-csv.ts` + `match.ts` with tests, using the real file's shapes (anonymised fixtures: 4 same-day same-amount pairs, decimal amounts, an `OL` payment row, an emoji payee, the footer).
+2. **Service:** preview / commit / undo against the real DB (as `suggestions-real.test.ts` does), including "import twice adds nothing" and "does not match a deleted transaction".
+3. **UI:** after the §6.27 prototype is approved.
+4. **Later (not v2.4.0):** a bank format once a sample exists; Android share-in; optionally direct-to-Transactions.
+
+### 48.8 Test plan
+
+Parser: header found with 3 preamble lines; footer ignored; quoted commas; `"9.36"` → 936; `DEBIT`/`CREDIT`; "Paid to"/"Received from"/"Payment to"; a row with an unknown type is skipped and counted; not-a-statement → `null`; Windows line endings; BOM. Matcher: exact; ±3 min inside/outside; one-to-one (2 rows, 1 entry); same minute, two entries; different account → not a match; entry with no account → match; pending suggestion and dismissed tombstone count; deleted transaction does not (OQ-1); `maybe` band edges (3 min + 1 ms, 30 min); idempotent second import; date range. Service: no notification posted; undo removes only pending; saved items survive undo; amount with paise round-trips.
+
+### 48.9 Process and risks
+
+| Risk | Handling |
+|---|---|
+| Adding `'import'` to `source` breaks a `=== 'sms'` branch | Each use reviewed (§48.2 D65); tests for the three call sites |
+| A wrong match hides a genuinely new payment | The window is small and measured; `maybe` rows are shown, not hidden; the *Already recorded* list can be opened and read |
+| PhonePe changes its CSV | Header-name detection, a clear "doesn't look like a PhonePe statement" error, nothing written on failure |
+| New dependency needs a native rebuild | `npx expo prebuild --platform android` before the Gradle build; the release workflow already runs prebuild |
+| Real payment data in the repo | The sample file is **never committed**; test fixtures are invented rows with the same shapes |
+| Import floods the Review Queue | Date-range control; *Save all* with the Default category (CR-12) |
+
+### 48.10 Open questions
+
+- ~~**OQ-1**~~ — *Resolved 2026-12-24:* a deleted transaction does **not** count as recorded; it comes back as New.
+- **OQ-2** — Direct-to-Transactions switch — later or never?
+- **OQ-3** — Canara statement format — needs a real sample from the owner.
+
+### 48.11 As built — phases 1–3 (2026-12-24)
+
+- **Domain** (`src/domain/statement/`): `csv.ts` (RFC-4180 reader), `phonepe-csv.ts` (`readPhonePeCsv`, `parseAmountMinor`, `parseStatementDateTime`), `match.ts` (`classifyStatementRows`), `import-sender.ts` (`importSender`, `isImportSender`, `batchIdOf`, `importKeyMaterial`), `types.ts` (the 3-minute / 30-minute windows). Checked against the owner's real 124-row file (counts only: 104 debits, 20 credits, one account, 6 decimal amounts, 0 skipped).
+- **Service** (`src/services/statement-import/`): `read`, `accounts` (a remembered choice is the setting `import.account.<last4>`), `preview` (`buildPreview`, `importKeysFor`, `importKeyIsHeld`), `commit` (`commitImport`, `undoImport`), `controller` (the flow), `index`.
+- **UI:** `src/app/import-statement.tsx` (+ `.web.tsx` Android-only notice), `features/statement-import/import-sheet.tsx` (one sheet, `importStatement`, for *Which account?* and *wrong file*), Settings › Data row, the *Imported* chip on `SuggestionCard`, "Imported from a statement" on Transaction details, `stores/statement-import-flow.ts`.
+- **Changes to existing code:** `source` gains `'import'` (TS enum only); `write-confirmed-transaction.ts` and `respond.ts` (Save all) set it from the `import:` tag; `transfers.ts` treats an import like an SMS row for auto-linking; `reconcile.ts` and the group summary (`countNotifiablePending`) skip imports; the toast store and `Toast` gained an optional second action; three icons added.
+- **Deviations from the draft, all small:** *Custom* dates are two day-steppers (From / To, bounded by the file) instead of a calendar; *Create account "XX9672"* creates a bank account with those digits straight away (marked **New** in My accounts, renamable) instead of opening the account sheet; the Review Queue card keeps its existing text (type, account, time) and gains only the chip, it does not show the payee, as today's cards do not either; a key held only by a *confirmed* suggestion whose transaction was deleted counts as free (D63, OQ-1).
+- **Needs a prebuild:** new dependency `expo-document-picker`; run `npx expo prebuild --platform android` before the next Gradle build.
+- **Tests:** domain 44, service 15, controller 10, preview page 8, sheet 3, plus `write-confirmed` (+1), `reconcile` (new), `data` (+1). `typecheck` and `lint` clean.
+- **To check on a phone:** the picker accepts the PhonePe CSV from Downloads or Telegram; the preview counts; Add, then the snackbar with Undo / View; the Review Queue chip; Save all saves them as imports; importing the same file again offers nothing; a non-PhonePe CSV shows the wrong-file sheet.

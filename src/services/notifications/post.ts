@@ -33,7 +33,7 @@
 
 import * as Notifications from 'expo-notifications';
 
-import { countPending } from '@/db/repositories/suggestions';
+import { countNotifiablePending } from '@/db/repositories/suggestions';
 import type { AccountRule, Suggestion } from '@/db/schema';
 
 import { buildTxnNotification, suggestionAccountLabel } from './content';
@@ -49,7 +49,7 @@ async function notificationsGranted(): Promise<boolean> {
 export async function refreshGroupSummary(): Promise<void> {
   if (!(await notificationsGranted())) return; // §31.7 — silent
 
-  const pendingCount = countPending();
+  const pendingCount = countNotifiablePending();
   if (pendingCount < 2) {
     await Notifications.dismissNotificationAsync(TXN_GROUP_IDENTIFIER).catch(() => {});
     return;

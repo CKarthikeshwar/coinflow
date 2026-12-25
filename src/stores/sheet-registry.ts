@@ -43,7 +43,8 @@ export type SheetName =
   | 'analyticsAccounts' // CR-27 — Analytics › Accounts filter (SPEC-UI-UX.md §6.10)
   | 'analyticsCategories' // CR-27 — Analytics › Categories filter
   | 'moveUnassigned' // CR-29 — My accounts › No account › Move to account
-  | 'appUpdate'; // CR-44 — App updates (SPEC-UI-UX.md §6.26)
+  | 'appUpdate' // CR-44 — App updates (SPEC-UI-UX.md §6.26)
+  | 'importStatement'; // CR-48 — Import a statement: Which account? / wrong file (SPEC-UI-UX.md §6.27)
 
 type SheetRegistryStore = {
   current: SheetName | null;

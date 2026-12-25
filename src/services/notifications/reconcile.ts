@@ -32,6 +32,7 @@ import * as Notifications from 'expo-notifications';
 
 import { getAccountRule } from '@/db/repositories/account-rules';
 import { listPending } from '@/db/repositories/suggestions';
+import { isImportSender } from '@/domain/statement/import-sender';
 
 import { buildTxnNotification, suggestionAccountLabel } from './content';
 import { refreshGroupSummary } from './post';
@@ -45,6 +46,7 @@ export async function reconcileNotifications(): Promise<void> {
   const presentedIds = new Set(presented.map((n) => n.request.identifier));
 
   for (const suggestion of pending) {
+    if (isImportSender(suggestion.smsSender)) continue; // CR-48 — an imported statement never makes notifications
     if (presentedIds.has(`sug:${suggestion.id}`)) continue;
 
     const rule = suggestion.normalizedKey ? getAccountRule(suggestion.normalizedKey) : null;

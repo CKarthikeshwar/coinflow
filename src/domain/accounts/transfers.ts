@@ -15,7 +15,7 @@ export type TransferRow = {
   type: string;
   accountId: string | null;
   occurredAt: number;
-  source: 'manual' | 'sms';
+  source: 'manual' | 'sms' | 'import';
   transferPeerId: string | null;
   deletedAt: number | null;
 };
@@ -55,7 +55,7 @@ export function matchTransfer(row: TransferRow, candidates: readonly TransferRow
   // unambiguous only both ways: one debit and two matching credits is still a guess when seen from either credit
   const others = candidates.some((c) => c.id === row.id) ? candidates : [...candidates, row];
   const unique = peers.length === 1 && transferCandidates(peers[0], others).length === 1;
-  if (unique && (row.source === 'sms' || peers[0].source === 'sms')) {
+  if (unique && (row.source !== 'manual' || peers[0].source !== 'manual')) {
     return { kind: 'link', peer: peers[0] };
   }
   return { kind: 'ask', peers };

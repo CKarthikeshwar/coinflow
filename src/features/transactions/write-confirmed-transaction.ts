@@ -39,6 +39,7 @@ import { getTransaction, updateTransaction } from '@/db/repositories/transaction
 import { createTransfer, linkTransferIfAny, unlinkTransfer, updateTransfer } from '@/db/repositories/transfers';
 import { accountRules, suggestions, transactions } from '@/db/schema';
 import { normalizeAccount } from '@/domain/normalize';
+import { isImportSender } from '@/domain/statement/import-sender';
 import type { AddSheetDraft } from '@/stores/add-sheet-draft';
 
 export type SmsRef = { sender: string; receivedAt: number; dedupeKey: string } | null;
@@ -78,7 +79,7 @@ export function writeConfirmedTransaction(
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
-        source: smsRef ? 'sms' : 'manual',
+        source: smsRef ? (isImportSender(smsRef.sender) ? 'import' : 'sms') : 'manual',
         smsSender: smsRef?.sender ?? null,
         smsReceivedAt: smsRef?.receivedAt ?? null,
         dedupeKey: smsRef?.dedupeKey ?? null,

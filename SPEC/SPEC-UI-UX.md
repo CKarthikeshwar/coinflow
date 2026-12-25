@@ -1760,6 +1760,49 @@ into this spec through a follow-up CR before implementation.
 
 ---
 
+### 6.27 Import a statement · V2.4 (UI-114…UI-118 — **approved 2026-12-24**, v2 with the snackbar result; prototype `design-prototype/01-midnight/statement-import.html`, ten screens A–J)
+
+**Why.** Banks do not always send an SMS for a payment (measured 2026-12-24 on the owner's phone: about 60% of PhonePe payments in a month had no Canara SMS near them), so the app can never be
+complete from SMS alone. A statement file — which the user downloads themselves — is a complete record. This screen turns that file into Review Queue items and never adds a payment the
+app already has.
+
+**Not "reading old SMS".** `idea.md` says the app does not go back and read history on its own. This is different: the user picks one file, once, on purpose. It is recorded as an
+explicit exception in CR-32.
+
+**Entry (UI-114).** Settings › Data gets a row **Import a statement** ("CSV file", with a one-line note: "Adds payments that SMS missed. You review them first."). It opens Android's file picker, limited to CSV files. (Share-to-CoinFlow from the Android
+share sheet is a later step, not in this change.)
+
+**Account step (UI-115) — only when needed.** PhonePe names the account by its last four digits ("Paid by XX9672"). If exactly one of *My accounts* ends in those digits it is used silently
+and shown on the preview ("Canara ··672"). If none or several match, a small sheet asks **Which account is this?** with the user's accounts as a list (bank tile, name, last digits, a radio button) and a **Create account** link — the choice is
+remembered for those digits. A file that names two accounts is split into two groups, one per account.
+
+**Preview (UI-116).** Nothing is saved until the user confirms. A page titled **Import preview** shows:
+- the file's name, then two short lines: "124 payments from 11 Nov to 11 Dec 2026" and the account ("Canara ··672");
+- a date-range control (**Whole file** by default; **Custom** narrows it — rows outside the range are left out);
+- three count cards, in this order, each opening its list: **New** (will be added), **Already recorded** (found in Transactions or the Review Queue — left alone), **Maybe recorded**
+  (same amount and direction on the same account within 30 minutes but outside the 3-minute window — **left unticked**; the user ticks the ones that are really new);
+- a row list under **New** and **Maybe recorded**, each row: payee, time, amount (money out as "−", money in as "+" on a light tile — the app's no-colour rule for direction), a tick box; **Select all / none** per group;
+- a single primary button **Add N to Review Queue** (disabled at 0). Sub-lines use commas and plain words ("Today, 3:39 pm", "In Transactions at 3:38 pm"), never a "·" separator. Rows that could not be read are counted in a quiet line ("2 rows skipped — not a payment"), never hidden.
+
+**After adding (UI-117).** There is no separate result page. The user is back on Settings › Data, and the app's own **snackbar** (the one used for "Transaction deleted · Undo", above the tab bar)
+says **"74 added to Review Queue"** with two actions: **Undo** (removes the items from this import that are still waiting in the Review Queue — anything already saved stays; available for the
+snackbar's normal few seconds, with no confirm, like deleting) and **View** (opens the Review Queue). The counts of already-recorded and skipped rows are on the preview, before the button is pressed.
+
+**In the Review Queue and on Transaction details (UI-118).** Imported items look like any other, with a small **Imported** chip beside the time. Saving them follows the normal rules (category
+suggestions, Default category, *Save all*). Transaction details for a saved one reads "Imported from a statement" where an SMS-detected one shows the message. **No notification or sound
+is made for an import** — one result page is the only feedback.
+
+**Edge cases.**
+- Wrong kind of file → "This doesn't look like a PhonePe statement" with the first header it found; nothing is saved.
+- Importing the same file twice → everything shows under **Already recorded**; **Add** stays disabled.
+- A statement that overlaps an earlier one → only the new rows are offered.
+- Amounts with paise (₹9.36) are kept exactly.
+- Times are read as the phone's local time.
+- A row with no payee text is added with the payee blank (the user names it in the Review Queue).
+
+**Not in this change (so nobody expects it).** Bank statements (Canara and others — the format is not known yet, so a bank importer is a separate follow-up once a sample is provided), PDF
+statements, Google Pay / Paytm files, share-to-CoinFlow, importing while the app is closed, storing the bank's reference number (UTR), and any network call.
+
 ## 7. Visual acceptance criteria
 
 > **Plain-English — what "acceptance criteria" are:** an acceptance criterion is a specific,
@@ -2042,4 +2085,6 @@ other way around).
 - **CR-29** (2026-10-27, user-reported on-device — `SPEC/SPEC-implementation.md` CR-42) — **Total balance counts every transaction, and transactions with no account can be moved onto one (§6.25).** *Found on the Samsung:* after CR-28 the Home / My accounts total read −₹7,776.60 where the user's recorded transactions came to about +₹1,847, because transactions saved before accounts existed (or without "Paid from") belong to no account and were left out of every figure. **(1) The Total balance is the complete total.** It is now Σ of **every** non-deleted transaction — credits `+`, debits `−`, the full amount (a shared expense counts in full) — *except* those on a credit-card account (cards are not your money). So it is **bank + wallet + cash accounts + transactions with no account**, whether or not any account exists. Archived accounts still count (the money is still yours); an account's own row is unchanged (Σ of its own transactions). **(2) A "No account" row in My accounts**, between the totals card and the sections and shown only while at least one transaction has no account: title **No account**, subtitle "N transactions not on any account", the Σ of those transactions on the right. Tapping it opens the **Move to account** sheet. **(3) Move to account sheet:** title "Move N transactions", one line "They have no account yet. Pick the account they belong to.", a single-select list of the live (non-archived) accounts (kind icon, nickname, kind), and a **Move** button (disabled until one is picked). Moving changes only the transaction's account — amounts, dates, categories, splits and notes stay — and every transaction with no account moves in one step. It asks for no further confirmation (the pick plus **Move** is the confirmation), and shows the toast "Moved N transactions to Canara ··672". There is no Undo: the transactions can be moved on again from their own Edit sheet. **(4) Home** — the balance card is the same complete total; its caption is "across N accounts" ("across N accounts + unassigned" while any transaction has no account); with no accounts and no transactions it keeps "Recorded net". **(5) Balances widget** — the total is the complete total too. **Unchanged:** an account's own balance (CR-28), Analytics' "No account" filter choice, transfers, "Paid from" on new transactions.
 - **CR-30** (2026-11-02, user request — `SPEC/SPEC-implementation.md` CR-44, **design APPROVED 2026-11-02**) — **App updates (§6.26).** CoinFlow tells you when a newer version is published and can fetch and install it: a prompt with **Update now / Remind me later / Skip this version**, an in-app download with progress, a one-time "allow installs" step, and **Settings › App updates** (current version, Check for updates, Check automatically switch, and the newest version — shown with Update now even after you skipped it). **No system notifications** (decided). **No release notes / "What's new" anywhere** (owner, 2026-11-02). Prototype v2 (built from the app's own sheets, Settings rows, buttons and snackbar): `design-prototype/01-midnight/app-updates.html`.
 - **CR-31** (2026-11-09, user request — `SPEC/SPEC-implementation.md` CR-47) — **Analytics: tap a day on Day by day (§6.10 item 5).** Touch (or drag along) the Day by day graph to pick the nearest day: a thin line and a dot mark it and the title line swaps the average for "Sun 11 Oct · ₹55,000" (a day above the graph's top shows its real amount and says "above the graph"). The pick stays after the finger lifts; tapping the picked day again clears it, and so does changing the period. A vertical swipe still scrolls the page. **A second graph, "Balance by day", is only a design draft** (`design-prototype/01-midnight/analytics-balance.html`) — not approved, not specified and not built.
+- **CR-32** (2026-12-24, user request — `SPEC/SPEC-implementation.md` CR-48, **design APPROVED 2026-12-24 (v2: account list, no dot separators, snackbar instead of a result page)**) — **Import a statement (§6.27, UI-114…UI-118).** Settings › Data › *Import a statement* reads a PhonePe CSV the user picks, shows a preview (**New** / **Already recorded** / **Maybe recorded**), and on confirm adds the new payments to the Review Queue with an *Imported* chip, with an *Undo import* on the result page. A payment already in Transactions or the Review Queue (same account, direction and amount within 3 minutes) is never added again. **Exception to `idea.md`'s "no history import":** the user chooses the file; the app still never reads old SMS on its own. No new screen outside Settings › Data, no tab change. Prototype first, then build (v2.4.0).
+- **CR-33** (2026-12-25, user feedback on-device — `SPEC/SPEC-implementation.md` CR-50, **built, to check on a device**) — **The snackbar sits low on screens without the tab bar.** CR-31 lifted the snackbar above the floating tab bar; on pushed pages (Data, Import a statement, My accounts, …) there is no tab bar, so it floated in empty space about 140 px up. It now sits 32 px above the bottom edge on those pages and keeps the CR-31 height on the five tab pages.
 - **CR-21** (2026-10-25 — `SPEC/SPEC-implementation.md` CR-32) — **Fixes found on-device:** focusing Account / Note / Description in the Add / Confirm / Edit sheet scrolls it above the keyboard (it used to stay hidden, with its suggestions); the date picker's calendar always has 7 days per row, lined up under M–S; the split sheet's **Add a person** row sits right under the search box.
